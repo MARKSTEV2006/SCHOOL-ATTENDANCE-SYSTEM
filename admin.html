@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AttendancePro Admin</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body class="app-bg">
+    <div class="app-shell">
+        <aside class="sidebar">
+            <div class="brand">
+                <img src="assets/logoCNHS-seal.jpg" alt="CNHS seal" class="sidebar-logo">
+                <div>
+                    <h2>CNHS Attendance</h2>
+                    <p>Administrator</p>
+                </div>
+            </div>
+
+            <nav class="nav-stack" aria-label="Admin navigation">
+                <button class="nav-btn active" onclick="showPanel('dashboard')">Dashboard</button>
+                <button class="nav-btn" onclick="showPanel('records')">Records</button>
+                <button class="nav-btn" onclick="showPanel('students')">Students</button>
+                <button class="nav-btn danger" onclick="logout()">Logout</button>
+            </nav>
+        </aside>
+
+        <main class="main">
+            <section id="dashboard" class="section active">
+                <div class="page-heading">
+                    <div>
+                        <p class="eyebrow">School Attendance Overview</p>
+                        <h1>Admin Dashboard</h1>
+                    </div>
+                    <button class="ghost-btn" onclick="load()">Refresh</button>
+                </div>
+
+                <div class="metric-grid">
+                    <article class="metric-card">
+                        <span>Total Records</span>
+                        <strong id="total">0</strong>
+                    </article>
+                    <article class="metric-card success">
+                        <span>Present</span>
+                        <strong id="presentCount">0</strong>
+                    </article>
+                    <article class="metric-card warning">
+                        <span>Late</span>
+                        <strong id="lateCount">0</strong>
+                    </article>
+                    <article class="metric-card danger">
+                        <span>Absent</span>
+                        <strong id="absentCount">0</strong>
+                    </article>
+                </div>
+
+                <section class="panel results-panel">
+                    <div class="panel-title">
+                        <div>
+                            <h3>Latest Attendance Results</h3>
+                            <span id="analyticsNote">No records yet</span>
+                        </div>
+                        <div class="attendance-rate"><strong id="attendanceRate">0%</strong><span>Present rate</span></div>
+                    </div>
+                    <div class="recent-table-wrap">
+                        <table class="recent-table">
+                            <thead><tr><th>Student</th><th>Status</th><th>Date</th></tr></thead>
+                            <tbody id="recentList"></tbody>
+                        </table>
+                    </div>
+                    <div class="hidden-analytics" aria-hidden="true">
+                        <i id="presentBar"></i><i id="lateBar"></i><i id="absentBar"></i>
+                        <span id="presentPct"></span><span id="latePct"></span><span id="absentPct"></span>
+                    </div>
+                </section>
+            </section>
+
+            <section id="records" class="section">
+                <div class="page-heading">
+                    <div>
+                        <p class="eyebrow">Attendance Archive</p>
+                        <h1>Attendance Records</h1>
+                    </div>
+                    <div class="toolbar">
+                        <input id="recordSearch" class="search-input" placeholder="Search name, ID, teacher">
+                        <select id="statusFilter">
+                            <option value="All">All Status</option>
+                            <option value="Present">Present</option>
+                            <option value="Late">Late</option>
+                            <option value="Absent">Absent</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="attendanceList" class="records-grid"></div>
+            </section>
+
+            <section id="students" class="section">
+                <div class="page-heading">
+                    <div>
+                        <p class="eyebrow">Student Management</p>
+                        <h1>Student Records</h1>
+                    </div>
+                    <button class="ghost-btn" onclick="resetStudentForm()">New Student</button>
+                </div>
+
+                <div class="management-grid">
+                    <section class="panel">
+                        <div class="panel-title">
+                            <div>
+                                <h3 id="studentFormTitle">Add Student</h3>
+                                <span id="studentMessage">Create or update records for teacher attendance.</span>
+                            </div>
+                        </div>
+
+                        <form id="studentForm" class="student-form">
+                            <input type="hidden" id="studentDocId">
+
+                            <label for="studentName">Student Name</label>
+                            <input id="studentName" placeholder="Enter full name">
+
+                            <label for="studentIdInput">ID Number</label>
+                            <input id="studentIdInput" placeholder="Enter student ID">
+
+                            <div class="form-row">
+                                <div>
+                                    <label for="studentGrade">Grade</label>
+                                    <input id="studentGrade" placeholder="e.g. Grade 10">
+                                </div>
+                                <div>
+                                    <label for="studentSection">Section</label>
+                                    <input id="studentSection" placeholder="e.g. St. Matthew">
+                                </div>
+                            </div>
+
+                            <div class="form-actions">
+                                <button type="submit" class="login-btn">Save Student</button>
+                                <button type="button" class="ghost-btn" onclick="resetStudentForm()">Clear</button>
+                            </div>
+                        </form>
+                    </section>
+
+                    <section class="panel">
+                        <div class="panel-title">
+                            <div>
+                                <h3>All Students</h3>
+                                <span id="studentCountLabel">0 records</span>
+                            </div>
+                            <input id="studentAdminSearch" class="search-input" placeholder="Search student, ID, grade, section">
+                        </div>
+
+                        <div class="table-wrap">
+                            <table class="admin-students-table">
+                                <thead>
+                                    <tr>
+                                        <th>Name</th>
+                                        <th>ID Number</th>
+                                        <th>Grade</th>
+                                        <th>Section</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adminStudentTable"></tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script type="module" src="js/admin.js"></script>
+</body>
+
+</html>

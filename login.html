@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ClassTrack Login</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body class="auth-bg">
+    <main class="auth-layout">
+        <section class="auth-intro">
+            <img src="assets/logoCNHS-seal.jpg" alt="Caraga National High School seal" class="auth-school-logo">
+            <p class="eyebrow">School Attendance Management System</p>
+            <h1>CNHS Attendance</h1>
+            <p>Caraga National High School</p>
+            <p class="school-motto">Excellence. Service. Resilience.</p>
+        </section>
+
+        <section class="login-box">
+            <p class="eyebrow">Authorized Access Only</p>
+            <h2>Welcome back</h2>
+
+            <label for="email">Email</label>
+            <input id="email" type="email" placeholder="admin1@gmail.com or teacher@school.com">
+
+            <label for="password">Password</label>
+            <div class="password-field">
+                <input id="password" type="password" placeholder="Enter password">
+                <button type="button" class="password-toggle" onclick="togglePassword()" aria-label="Show password">Show</button>
+            </div>
+
+            <button type="button" class="forgot-link" onclick="forgotPassword()">Forgot password?</button>
+
+            <button class="login-btn" onclick="login()">Login</button>
+            <p id="loginMessage" class="form-message"></p>
+        </section>
+    </main>
+
+    <script type="module" src="js/login.js"></script>
+</body>
+
+</html>

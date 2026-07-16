@@ -1,0 +1,6 @@
+/login       /login.html       200
+/dashboard   /dashboard.html   200
+/admin       /admin.html       200
+/teacher     /teacher.html     200
+/loading      /index.html     200
+/loading.html /index.html     200
