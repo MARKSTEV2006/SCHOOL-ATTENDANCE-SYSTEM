@@ -1,199 +1,135 @@
 import { auth, db } from "./firebase.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  addDoc,
-  collection,
-  doc,
-  getDocs,
-  query,
-  serverTimestamp,
-  updateDoc,
-  where
+  addDoc, collection, doc, getDoc, getDocs, query,
+  serverTimestamp, updateDoc, where
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-const TEACHER_EMAIL = "teacher@school.com";
-const todayDate = new Date();
-const today = todayDate.toLocaleDateString();
-const todayKey = [
-  todayDate.getFullYear(),
-  String(todayDate.getMonth() + 1).padStart(2, "0"),
-  String(todayDate.getDate()).padStart(2, "0")
-].join("-");
-
+const now = new Date();
+const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+const todayLabel = now.toLocaleDateString();
+let currentUser = null;
+let teacherProfile = {};
 let students = [];
-let todayMarks = [];
+let records = [];
 
+const byId = id => document.getElementById(id);
 const els = {
-  studentTable: document.getElementById("studentTable"),
-  studentSearch: document.getElementById("studentSearch"),
-  sectionFilter: document.getElementById("sectionFilter"),
-  attendanceFilter: document.getElementById("attendanceFilter"),
-  saveStatus: document.getElementById("saveStatus"),
-  markVisiblePresent: document.getElementById("markVisiblePresent"),
-  teacherTotal: document.getElementById("teacherTotal"),
-  teacherPresent: document.getElementById("teacherPresent"),
-  teacherLate: document.getElementById("teacherLate"),
-  teacherAbsent: document.getElementById("teacherAbsent"),
-  teacherUnmarked: document.getElementById("teacherUnmarked"),
-  teacherStudentForm: document.getElementById("teacherStudentForm"),
-  teacherStudentDocId: document.getElementById("teacherStudentDocId"),
-  teacherStudentName: document.getElementById("teacherStudentName"),
-  teacherStudentId: document.getElementById("teacherStudentId"),
-  teacherStudentGrade: document.getElementById("teacherStudentGrade"),
-  teacherStudentSection: document.getElementById("teacherStudentSection"),
-  teacherStudentMessage: document.getElementById("teacherStudentMessage")
+  studentTable: byId("studentTable"), studentSearch: byId("studentSearch"),
+  sectionFilter: byId("sectionFilter"), attendanceFilter: byId("attendanceFilter"),
+  saveStatus: byId("saveStatus"), markVisiblePresent: byId("markVisiblePresent"),
+  teacherTotal: byId("teacherTotal"), teacherPresent: byId("teacherPresent"),
+  teacherLate: byId("teacherLate"), teacherAbsent: byId("teacherAbsent"),
+  teacherUnmarked: byId("teacherUnmarked"), teacherIdentity: byId("teacherIdentity"),
+  teacherStudentForm: byId("teacherStudentForm"), teacherStudentDocId: byId("teacherStudentDocId"),
+  teacherStudentName: byId("teacherStudentName"), teacherStudentId: byId("teacherStudentId"),
+  teacherStudentGrade: byId("teacherStudentGrade"), teacherStudentSection: byId("teacherStudentSection"),
+  teacherStudentMessage: byId("teacherStudentMessage"), recordsSearch: byId("recordsSearch"),
+  recordsDate: byId("recordsDate"), teacherRecordsTable: byId("teacherRecordsTable")
 };
 
 function clean(value, fallback = "-") {
-  return String(value ?? fallback)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
+  return String(value ?? fallback).replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
+}
+function studentId(student) { return student.studentId || ""; }
+function todayRecord(id) { return records.find(item => item.studentId === id && item.dateKey === todayKey); }
+function statusFor(student) { return todayRecord(studentId(student))?.status || "Not marked"; }
+function recordTime(item) {
+  return item.updatedAt?.toMillis?.() || item.createdAt?.toMillis?.() || Date.parse(item.dateKey || item.date || "") || 0;
 }
 
-function getStudentId(student) {
-  return student.studentId || student.id || student.lrn || "";
-}
-
-function getSections() {
-  return [...new Set(students.map(student => student.section).filter(Boolean))].sort();
-}
-
-function updateSectionFilter() {
-  const current = els.sectionFilter.value;
-  const sections = getSections();
-
-  els.sectionFilter.innerHTML = `
-    <option value="All">All Sections</option>
-    ${sections.map(section => `<option value="${clean(section)}">${clean(section)}</option>`).join("")}
-  `;
-
-  if (sections.includes(current)) {
-    els.sectionFilter.value = current;
-  }
-}
-
-function markTime(mark) {
-  return mark.updatedAt?.toMillis?.() || mark.createdAt?.toMillis?.() || Date.parse(mark.date || "") || 0;
-}
-
-function currentMark(studentId) {
-  return todayMarks.find(mark => mark.studentId === studentId);
-}
-
-function statusFor(student) {
-  const id = getStudentId(student);
-  return currentMark(id)?.status || "Not marked";
-}
-
-function filteredStudents() {
-  const search = els.studentSearch.value.trim().toLowerCase();
+function visibleStudents() {
+  const text = els.studentSearch.value.trim().toLowerCase();
   const section = els.sectionFilter.value;
-  const attendanceStatus = els.attendanceFilter.value;
-
+  const status = els.attendanceFilter.value;
   return students.filter(student => {
-    const status = statusFor(student);
-    const haystack = [student.name, getStudentId(student), student.grade, student.section]
-      .filter(Boolean)
-      .join(" ")
-      .toLowerCase();
-    const matchesSearch = !search || haystack.includes(search);
-    const matchesSection = section === "All" || student.section === section;
-    const matchesStatus = attendanceStatus === "All" || status === attendanceStatus;
-    return matchesSearch && matchesSection && matchesStatus;
+    const haystack = [student.name, student.studentId, student.grade, student.section].join(" ").toLowerCase();
+    return (!text || haystack.includes(text)) &&
+      (section === "All" || student.section === section) &&
+      (status === "All" || statusFor(student) === status);
   });
 }
 
-function getCounts() {
-  return students.reduce(
-    (counts, student) => {
-      const status = statusFor(student);
-      counts.total += 1;
-      counts.present += status === "Present" ? 1 : 0;
-      counts.late += status === "Late" ? 1 : 0;
-      counts.absent += status === "Absent" ? 1 : 0;
-      counts.unmarked += status === "Not marked" ? 1 : 0;
-      return counts;
-    },
-    { total: 0, present: 0, late: 0, absent: 0, unmarked: 0 }
-  );
-}
+function renderAttendance() {
+  const sections = [...new Set(students.map(item => item.section).filter(Boolean))].sort();
+  const selected = els.sectionFilter.value;
+  els.sectionFilter.innerHTML = `<option value="All">All Sections</option>${sections.map(s => `<option>${clean(s)}</option>`).join("")}`;
+  if (sections.includes(selected)) els.sectionFilter.value = selected;
 
-function renderSummary() {
-  const counts = getCounts();
+  const counts = { total: students.length, Present: 0, Late: 0, Absent: 0, unmarked: 0 };
+  students.forEach(student => {
+    const status = statusFor(student);
+    if (status === "Not marked") counts.unmarked += 1;
+    else counts[status] += 1;
+  });
   els.teacherTotal.textContent = counts.total;
-  els.teacherPresent.textContent = counts.present;
-  els.teacherLate.textContent = counts.late;
-  els.teacherAbsent.textContent = counts.absent;
+  els.teacherPresent.textContent = counts.Present;
+  els.teacherLate.textContent = counts.Late;
+  els.teacherAbsent.textContent = counts.Absent;
   els.teacherUnmarked.textContent = counts.unmarked;
+
+  const list = visibleStudents();
+  els.markVisiblePresent.disabled = !list.length;
+  els.studentTable.innerHTML = list.length ? list.map(student => {
+    const status = statusFor(student);
+    const badge = status === "Not marked" ? "status-neutral" : `status-${status.toLowerCase()}`;
+    return `<tr>
+      <td><div class="student-cell"><strong>${clean(student.name)}</strong><span>ID: ${clean(student.studentId)}</span></div></td>
+      <td><div class="student-cell compact"><strong>${clean(student.grade)}</strong><span>${clean(student.section)}</span></div></td>
+      <td><span class="status-pill ${badge}">${clean(status)}</span></td>
+      <td><div class="action-group attendance-actions">
+        <button class="btn present" data-id="${clean(student.studentId)}" data-status="Present">Present</button>
+        <button class="btn late" data-id="${clean(student.studentId)}" data-status="Late">Late</button>
+        <button class="btn absent" data-id="${clean(student.studentId)}" data-status="Absent">Absent</button>
+        <button class="btn edit" data-edit="${clean(student.docId)}">Edit</button>
+      </div></td>
+    </tr>`;
+  }).join("") : `<tr><td colspan="4" class="empty-row">No students found.</td></tr>`;
 }
 
-function render() {
-  updateSectionFilter();
-  renderSummary();
+function renderRecords() {
+  const search = els.recordsSearch.value.trim().toLowerCase();
+  const date = els.recordsDate.value;
+  const list = students.filter(student =>
+    !search || [student.name, student.studentId].join(" ").toLowerCase().includes(search)
+  );
+  els.teacherRecordsTable.innerHTML = list.length ? list.map(student => {
+    let history = records.filter(item => item.studentId === student.studentId)
+      .sort((a, b) => recordTime(b) - recordTime(a));
+    if (date) history = history.filter(item => item.dateKey === date);
+    const count = status => history.filter(item => item.status === status).length;
+    const days = history.slice(0, 8).map(item =>
+      `<span class="history-chip ${String(item.status).toLowerCase()}">${clean(item.dateKey || item.date)} · ${clean(item.status)}</span>`
+    ).join("");
+    return `<tr>
+      <td><div class="student-cell"><strong>${clean(student.name)}</strong><span>ID: ${clean(student.studentId)}</span></div></td>
+      <td><strong class="count-present">${count("Present")}</strong></td>
+      <td><strong class="count-late">${count("Late")}</strong></td>
+      <td><strong class="count-absent">${count("Absent")}</strong></td>
+      <td>${history.length}</td>
+      <td><div class="history-list">${days || '<span class="muted">No records</span>'}</div></td>
+    </tr>`;
+  }).join("") : `<tr><td colspan="6" class="empty-row">No student records found.</td></tr>`;
+}
 
-  const visible = filteredStudents();
-  els.markVisiblePresent.disabled = visible.length === 0;
-
-  if (!visible.length) {
-    els.studentTable.innerHTML = `
-      <tr>
-        <td colspan="4" class="empty-row">No students found.</td>
-      </tr>
-    `;
-    return;
+async function loadStudents() {
+  if (!currentUser) return;
+  els.saveStatus.textContent = "Loading your class...";
+  try {
+    const [studentSnap, recordSnap] = await Promise.all([
+      getDocs(query(collection(db, "students"), where("ownerUid", "==", currentUser.uid))),
+      getDocs(query(collection(db, "attendance"), where("ownerUid", "==", currentUser.uid)))
+    ]);
+    students = studentSnap.docs.map(item => ({ docId: item.id, ...item.data() }))
+      .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    records = recordSnap.docs.map(item => ({ docId: item.id, ...item.data() }));
+    renderAttendance();
+    renderRecords();
+    els.saveStatus.textContent = `${students.length} student${students.length === 1 ? "" : "s"} in your class`;
+  } catch (error) {
+    els.saveStatus.textContent = `Unable to load: ${error.message}`;
   }
-
-  els.studentTable.innerHTML = visible.map(student => {
-    const id = getStudentId(student);
-    const mark = currentMark(id);
-    const status = mark?.status || "Not marked";
-    const statusClass = mark ? `status-${mark.status.toLowerCase()}` : "status-neutral";
-    const disabled = id ? "" : " disabled";
-
-    return `
-      <tr>
-        <td>
-          <div class="student-cell">
-            <strong>${clean(student.name, "Unnamed Student")}</strong>
-            <span>ID: ${clean(id)}</span>
-          </div>
-        </td>
-        <td>
-          <div class="student-cell compact">
-            <strong>${clean(student.grade, "Unassigned")}</strong>
-            <span>${clean(student.section, "Unassigned")}</span>
-          </div>
-        </td>
-        <td><span class="status-pill ${statusClass}">${clean(status)}</span></td>
-        <td>
-          <div class="action-group attendance-actions">
-            <button class="btn present" data-id="${clean(id)}" data-status="Present"${disabled}>Present</button>
-            <button class="btn late" data-id="${clean(id)}" data-status="Late"${disabled}>Late</button>
-            <button class="btn absent" data-id="${clean(id)}" data-status="Absent"${disabled}>Absent</button>
-            <button class="btn edit" data-edit-student="${clean(student.docId)}">Edit</button>
-          </div>
-        </td>
-      </tr>
-    `;
-  }).join("");
-}
-
-function collapseTodayMarks(items) {
-  const latestByStudent = new Map();
-
-  items
-    .filter(mark => mark.dateKey === todayKey || (!mark.dateKey && mark.date === today))
-    .sort((a, b) => markTime(b) - markTime(a))
-    .forEach(mark => {
-      if (!latestByStudent.has(mark.studentId)) {
-        latestByStudent.set(mark.studentId, mark);
-      }
-    });
-
-  return [...latestByStudent.values()];
 }
 
 function resetTeacherStudentForm() {
@@ -201,241 +137,110 @@ function resetTeacherStudentForm() {
   els.teacherStudentDocId.value = "";
   els.teacherStudentMessage.textContent = "Add a new student or select Edit from the class list.";
 }
-
-function editTeacherStudent(docId) {
+function editStudent(docId) {
   const student = students.find(item => item.docId === docId);
   if (!student) return;
-
-  els.teacherStudentDocId.value = student.docId;
+  els.teacherStudentDocId.value = docId;
   els.teacherStudentName.value = student.name || "";
-  els.teacherStudentId.value = getStudentId(student);
+  els.teacherStudentId.value = student.studentId || "";
   els.teacherStudentGrade.value = student.grade || "";
   els.teacherStudentSection.value = student.section || "";
-  els.teacherStudentMessage.textContent = `Editing ${student.name || "student"}.`;
+  els.teacherStudentMessage.textContent = `Editing ${student.name}.`;
   els.teacherStudentForm.scrollIntoView({ behavior: "smooth", block: "center" });
 }
-
-async function saveTeacherStudent(event) {
+async function saveStudent(event) {
   event.preventDefault();
   const docId = els.teacherStudentDocId.value;
   const payload = {
-    name: els.teacherStudentName.value.trim(),
-    studentId: els.teacherStudentId.value.trim(),
-    grade: els.teacherStudentGrade.value.trim(),
-    section: els.teacherStudentSection.value.trim()
+    name: els.teacherStudentName.value.trim(), studentId: els.teacherStudentId.value.trim(),
+    grade: els.teacherStudentGrade.value.trim(), section: els.teacherStudentSection.value.trim(),
+    ownerUid: currentUser.uid, teacherEmail: currentUser.email,
+    teacherName: teacherProfile.name || currentUser.email
   };
-
   if (!payload.name || !payload.studentId || !payload.grade || !payload.section) {
-    els.teacherStudentMessage.textContent = "Please complete all student fields.";
-    return;
+    els.teacherStudentMessage.textContent = "Please complete all fields."; return;
   }
-
-  const duplicate = students.find(student =>
-    getStudentId(student) === payload.studentId && student.docId !== docId
-  );
-  if (duplicate) {
-    els.teacherStudentMessage.textContent = "That student ID already exists.";
-    return;
+  if (students.some(item => item.studentId === payload.studentId && item.docId !== docId)) {
+    els.teacherStudentMessage.textContent = "That student ID already exists in your class."; return;
   }
-
-  els.teacherStudentMessage.textContent = docId ? "Updating student..." : "Adding student...";
   try {
-    if (docId) {
-      await updateDoc(doc(db, "students", docId), { ...payload, updatedAt: serverTimestamp() });
-    } else {
-      await addDoc(collection(db, "students"), { ...payload, createdAt: serverTimestamp() });
-    }
+    if (docId) await updateDoc(doc(db, "students", docId), { ...payload, updatedAt: serverTimestamp() });
+    else await addDoc(collection(db, "students"), { ...payload, createdAt: serverTimestamp() });
     await loadStudents();
     resetTeacherStudentForm();
-    els.teacherStudentMessage.textContent = docId ? "Student updated successfully." : "Student added successfully.";
-  } catch (error) {
-    els.teacherStudentMessage.textContent = `Save failed: ${error.message}`;
-  }
+    els.teacherStudentMessage.textContent = docId ? "Student updated." : "Student added.";
+  } catch (error) { els.teacherStudentMessage.textContent = `Save failed: ${error.message}`; }
 }
 
-async function loadTodayMarks() {
-  const snap = await getDocs(collection(db, "attendance"));
-  todayMarks = collapseTodayMarks(snap.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() })));
-}
-
-async function loadStudents() {
-  els.saveStatus.textContent = "Loading records...";
-  els.studentTable.innerHTML = `
-    <tr>
-      <td colspan="4" class="empty-row">Loading students...</td>
-    </tr>
-  `;
-
-  try {
-    const [studentSnap] = await Promise.all([
-      getDocs(collection(db, "students")),
-      loadTodayMarks()
-    ]);
-
-    students = studentSnap.docs
-      .map(docSnap => ({ docId: docSnap.id, ...docSnap.data() }))
-      .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
-    render();
-    els.saveStatus.textContent = `${students.length} student record${students.length === 1 ? "" : "s"} loaded for today`;
-  } catch (error) {
-    els.studentTable.innerHTML = `
-      <tr>
-        <td colspan="4" class="empty-row">Unable to load students. ${clean(error.message)}</td>
-      </tr>
-    `;
-    els.saveStatus.textContent = "Load failed";
-  }
-}
-
-async function findTodayRecordId(studentId) {
-  const existing = currentMark(studentId);
-
-  if (existing?.id) {
-    return existing.id;
-  }
-
-  const dateKeyQuery = query(
-    collection(db, "attendance"),
-    where("studentId", "==", studentId),
-    where("dateKey", "==", todayKey)
-  );
-  const dateKeySnap = await getDocs(dateKeyQuery);
-
-  if (!dateKeySnap.empty) {
-    return dateKeySnap.docs[0].id;
-  }
-
-  const dateQuery = query(
-    collection(db, "attendance"),
-    where("studentId", "==", studentId),
-    where("date", "==", today)
-  );
-  const dateSnap = await getDocs(dateQuery);
-
-  return dateSnap.empty ? "" : dateSnap.docs[0].id;
-}
-
-async function mark(studentId, status, options = {}) {
-  const student = students.find(item => getStudentId(item) === studentId);
-
-  if (!student) {
-    els.saveStatus.textContent = "Student not found.";
-    return false;
-  }
-
-  const record = {
-    studentId,
-    name: student.name || "Unnamed Student",
-    section: student.section || "",
-    grade: student.grade || "",
-    status,
-    teacher: TEACHER_EMAIL,
-    date: today,
-    dateKey: todayKey,
-    updatedAt: serverTimestamp()
+async function mark(id, status, silent = false) {
+  const student = students.find(item => item.studentId === id);
+  if (!student) return false;
+  const existing = todayRecord(id);
+  const payload = {
+    ownerUid: currentUser.uid, teacherEmail: currentUser.email,
+    teacherName: teacherProfile.name || currentUser.email,
+    studentId: id, studentDocId: student.docId, name: student.name,
+    grade: student.grade, section: student.section, status,
+    date: todayLabel, dateKey: todayKey, updatedAt: serverTimestamp()
   };
-
-  if (!options.silent) {
-    els.saveStatus.textContent = "Saving attendance...";
-  }
-
   try {
-    const existingId = await findTodayRecordId(studentId);
-    let savedId = existingId;
-
-    if (existingId) {
-      await updateDoc(doc(db, "attendance", existingId), record);
-    } else {
-      const newRecord = await addDoc(collection(db, "attendance"), {
-        ...record,
-        createdAt: serverTimestamp()
-      });
-      savedId = newRecord.id;
+    if (existing) await updateDoc(doc(db, "attendance", existing.docId), payload);
+    else await addDoc(collection(db, "attendance"), { ...payload, createdAt: serverTimestamp() });
+    if (!silent) {
+      await loadStudents();
+      els.saveStatus.textContent = `${student.name} marked ${status}.`;
     }
-
-    todayMarks = todayMarks.filter(item => item.studentId !== studentId);
-    todayMarks.unshift({ ...record, id: savedId });
-
-    if (!options.silent) {
-      render();
-      els.saveStatus.textContent = `${record.name} marked ${status}.`;
-    }
-
     return true;
-  } catch (error) {
-    els.saveStatus.textContent = `Save failed: ${error.message}`;
-    return false;
-  }
+  } catch (error) { els.saveStatus.textContent = `Save failed: ${error.message}`; return false; }
 }
-
 async function markVisiblePresent() {
-  const visible = filteredStudents();
-  const unmarkedOrChanged = visible.filter(student => statusFor(student) !== "Present");
-
-  if (!visible.length) {
-    els.saveStatus.textContent = "No visible students to mark.";
-    return;
-  }
-
-  if (!unmarkedOrChanged.length) {
-    els.saveStatus.textContent = "Visible students are already marked present.";
-    return;
-  }
-
-  const confirmed = confirm(`Mark ${unmarkedOrChanged.length} visible student${unmarkedOrChanged.length === 1 ? "" : "s"} present?`);
-  if (!confirmed) return;
-
-  els.markVisiblePresent.disabled = true;
-  els.saveStatus.textContent = "Marking visible students present...";
-
-  let saved = 0;
-  for (const student of unmarkedOrChanged) {
-    const ok = await mark(getStudentId(student), "Present", { silent: true });
-    saved += ok ? 1 : 0;
-  }
-
-  render();
-  els.saveStatus.textContent = `${saved} student${saved === 1 ? "" : "s"} marked present.`;
+  const list = visibleStudents().filter(item => statusFor(item) !== "Present");
+  if (!list.length) return;
+  if (!confirm(`Mark ${list.length} visible student${list.length === 1 ? "" : "s"} present?`)) return;
+  els.saveStatus.textContent = "Saving attendance...";
+  for (const student of list) await mark(student.studentId, "Present", true);
+  await loadStudents();
 }
-
+function switchView(view) {
+  byId("attendanceView").hidden = view !== "attendance";
+  byId("recordsView").hidden = view !== "records";
+  document.querySelectorAll("[data-teacher-view]").forEach(button =>
+    button.classList.toggle("active", button.dataset.teacherView === view)
+  );
+  if (view === "records") renderRecords();
+}
 async function logout() {
-  try {
-    await signOut(auth);
-  } finally {
-    localStorage.removeItem("userEmail");
-    localStorage.removeItem("userRole");
-    window.location.href = "login.html";
-  }
+  await signOut(auth).catch(() => {});
+  localStorage.clear();
+  window.location.href = "login.html";
 }
 
-els.studentSearch.addEventListener("input", render);
-els.sectionFilter.addEventListener("change", render);
-els.attendanceFilter.addEventListener("change", render);
+els.studentSearch.addEventListener("input", renderAttendance);
+els.sectionFilter.addEventListener("change", renderAttendance);
+els.attendanceFilter.addEventListener("change", renderAttendance);
+els.recordsSearch.addEventListener("input", renderRecords);
+els.recordsDate.addEventListener("change", renderRecords);
 els.markVisiblePresent.addEventListener("click", markVisiblePresent);
-els.teacherStudentForm.addEventListener("submit", saveTeacherStudent);
+els.teacherStudentForm.addEventListener("submit", saveStudent);
 els.studentTable.addEventListener("click", event => {
-  const editButton = event.target.closest("button[data-edit-student]");
-  if (editButton) {
-    editTeacherStudent(editButton.dataset.editStudent);
-    return;
-  }
-  const button = event.target.closest("button[data-id][data-status]");
-  if (!button) return;
-  mark(button.dataset.id, button.dataset.status);
+  const edit = event.target.closest("[data-edit]");
+  if (edit) return editStudent(edit.dataset.edit);
+  const markButton = event.target.closest("[data-id][data-status]");
+  if (markButton) mark(markButton.dataset.id, markButton.dataset.status);
 });
-
+document.querySelectorAll("[data-teacher-view]").forEach(button =>
+  button.addEventListener("click", () => switchView(button.dataset.teacherView))
+);
 window.loadStudents = loadStudents;
 window.logout = logout;
 window.resetTeacherStudentForm = resetTeacherStudentForm;
 
-onAuthStateChanged(auth, user => {
-  const savedEmail = localStorage.getItem("userEmail");
-  const email = (user?.email || savedEmail || "").toLowerCase();
-
-  if (email !== TEACHER_EMAIL) {
-    window.location.href = "login.html";
-    return;
-  }
-
+onAuthStateChanged(auth, async user => {
+  if (!user) return window.location.href = "login.html";
+  if (user.email?.toLowerCase() === "admin1@gmail.com") return window.location.href = "admin.html";
+  currentUser = user;
+  const profile = await getDoc(doc(db, "users", user.uid));
+  teacherProfile = profile.exists() ? profile.data() : { name: user.email, role: "teacher" };
+  els.teacherIdentity.textContent = `${teacherProfile.name || "Teacher"} · ${user.email}`;
   loadStudents();
 });

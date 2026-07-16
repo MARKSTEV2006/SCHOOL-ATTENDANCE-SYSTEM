@@ -16,14 +16,18 @@
                 <div>
                     <p class="eyebrow">Caraga National High School</p>
                     <h1>Teacher Dashboard</h1>
+                    <p id="teacherIdentity" class="muted">Loading account...</p>
                 </div>
             </div>
             <div class="teacher-actions">
+                <button class="ghost-btn teacher-view-btn active" data-teacher-view="attendance">Attendance</button>
+                <button class="ghost-btn teacher-view-btn" data-teacher-view="records">Records</button>
                 <button class="ghost-btn" onclick="loadStudents()">Refresh</button>
                 <button class="ghost-btn danger-text" onclick="logout()">Logout</button>
             </div>
         </header>
 
+        <div id="attendanceView">
         <section class="teacher-summary-grid" aria-label="Attendance summary">
             <article class="teacher-stat">
                 <span>Total</span>
@@ -102,6 +106,35 @@
                         </tr>
                     </thead>
                     <tbody id="studentTable"></tbody>
+                </table>
+            </div>
+        </section>
+        </div>
+
+        <section id="recordsView" class="panel teacher-records-panel" hidden>
+            <div class="panel-title">
+                <div>
+                    <h3>Student Attendance Records</h3>
+                    <span>Complete attendance totals and daily history for your class.</span>
+                </div>
+                <div class="records-filters">
+                    <input id="recordsSearch" class="search-input" placeholder="Search student or ID">
+                    <input id="recordsDate" type="date" aria-label="Filter by date">
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table class="teacher-records-table">
+                    <thead>
+                        <tr>
+                            <th>Student</th>
+                            <th>Present</th>
+                            <th>Late</th>
+                            <th>Absent</th>
+                            <th>Recorded Days</th>
+                            <th>Daily History</th>
+                        </tr>
+                    </thead>
+                    <tbody id="teacherRecordsTable"></tbody>
                 </table>
             </div>
         </section>
