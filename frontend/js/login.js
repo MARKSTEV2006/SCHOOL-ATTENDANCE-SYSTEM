@@ -23,6 +23,7 @@ function friendlyError(error) {
 async function getUserRole(user) {
   if (user.email?.toLowerCase() === ADMIN_EMAIL) return "admin";
   const profile = await getDoc(doc(db, "users", user.uid));
+  if (profile.data()?.status === "suspended") throw new Error("This account is suspended. Contact the administrator.");
   return profile.exists() ? profile.data().role || "teacher" : "teacher";
 }
 
@@ -42,7 +43,8 @@ async function login() {
     const role = await getUserRole(credential.user);
     localStorage.setItem("userEmail", credential.user.email || email);
     localStorage.setItem("userRole", role);
-    window.location.href = role === "admin" ? "admin.html" : "teacher.html";
+    if (role !== "student") throw Object.assign(new Error("This portal is for students only."), { code: "portal/wrong-role" });
+    window.location.href = "student-profile.html";
   } catch (error) {
     await signOut(auth).catch(() => {});
     message.textContent = friendlyError(error);
