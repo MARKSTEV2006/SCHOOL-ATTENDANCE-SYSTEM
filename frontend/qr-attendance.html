@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Event Attendance | AttendancePro</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="app-bg qr-page">
+    <header class="qr-header">
+        <div class="teacher-brand">
+            <img src="assets/logoCNHS-seal.jpg" alt="CNHS seal" class="topbar-logo">
+            <div><p class="eyebrow">Caraga National High School</p><h1>QR Event Attendance</h1><p id="accountLabel" class="muted">Verifying account…</p></div>
+        </div>
+        <div class="teacher-actions">
+            <button class="ghost-btn" id="backButton">Back to Dashboard</button>
+            <button class="ghost-btn danger-text" id="logoutButton">Logout</button>
+        </div>
+    </header>
+
+    <main class="qr-workspace">
+        <nav class="qr-tabs" aria-label="QR attendance sections">
+            <button class="qr-tab active" data-tab="scanner">Scan Attendance</button>
+            <button class="qr-tab" data-tab="profiles">Student QR Profiles</button>
+            <button class="qr-tab" data-tab="events">Events</button>
+        </nav>
+
+        <section id="scannerPanel" class="qr-panel active">
+            <div class="qr-layout">
+                <article class="panel scanner-card">
+                    <div class="panel-title"><div><h3>Event Check-in Scanner</h3><span>Select an active event before scanning.</span></div><span id="scannerBadge" class="status-pill">Ready</span></div>
+                    <label class="field-label" for="scanEvent">Attendance Event</label>
+                    <select id="scanEvent"><option value="">Select an event</option></select>
+                    <div id="qrReader" class="qr-reader"></div>
+                    <div class="scanner-actions">
+                        <button id="startScanner" class="login-btn" type="button">Start Camera</button>
+                        <button id="stopScanner" class="ghost-btn" type="button" disabled>Stop Camera</button>
+                    </div>
+                    <p id="scanMessage" class="scan-message" aria-live="polite">Choose an event to begin.</p>
+                </article>
+                <article class="panel checkins-card">
+                    <div class="panel-title"><div><h3>Recent Check-ins</h3><span id="checkinCount">0 students checked in</span></div><button id="refreshCheckins" class="ghost-btn">Refresh</button></div>
+                    <div id="checkinList" class="checkin-list"><div class="empty-state">Select an event to view attendance.</div></div>
+                </article>
+            </div>
+        </section>
+
+        <section id="profilesPanel" class="qr-panel">
+            <div class="page-heading"><div><p class="eyebrow">Student Attendance Profiles</p><h2>Student Profiles & Event QR Passes</h2></div><div class="profile-tools"><input id="studentQrSearch" class="search-input" placeholder="Search student, ID, or section"><button id="printQrProfiles" class="ghost-btn">Print Visible QR Passes</button></div></div>
+            <p class="privacy-note">These QR passes are for school events only. Scanning one cannot change a student's regular classroom attendance.</p>
+            <div id="qrProfileGrid" class="qr-profile-grid"><div class="empty-state">Loading student profiles…</div></div>
+        </section>
+
+        <section id="eventsPanel" class="qr-panel">
+            <div class="event-layout">
+                <article id="eventEditor" class="panel event-editor" hidden>
+                    <div class="panel-title"><div><h3>Create an Event</h3><span>Example: Intramurals 2026</span></div></div>
+                    <form id="eventForm" class="student-form">
+                        <input type="hidden" id="eventDocId">
+                        <div><label for="eventName">Event Name</label><input id="eventName" required maxlength="80" placeholder="Intramurals 2026"></div>
+                        <div class="form-row"><div><label for="eventDate">Date</label><input id="eventDate" type="date" required></div><div><label for="eventStatus">Status</label><select id="eventStatus"><option>Active</option><option>Upcoming</option><option>Closed</option></select></div></div>
+                        <div><label for="eventLocation">Location</label><input id="eventLocation" maxlength="100" placeholder="School Gymnasium"></div>
+                        <div><label for="eventDescription">Description</label><input id="eventDescription" maxlength="160" placeholder="Opening ceremony and sports activities"></div>
+                        <div class="form-actions"><button class="login-btn" type="submit">Save Event</button><button id="clearEvent" class="ghost-btn" type="button">Clear</button></div>
+                        <p id="eventMessage" class="form-message"></p>
+                    </form>
+                </article>
+                <article class="panel event-list-card">
+                    <div class="panel-title"><div><h3>School Events</h3><span id="eventCount">0 events</span></div></div>
+                    <div id="eventList" class="event-list"><div class="empty-state">Loading events…</div></div>
+                </article>
+            </div>
+        </section>
+    </main>
+
+    <dialog id="studentProfileDialog" class="student-profile-dialog">
+        <div class="profile-dialog-head">
+            <div><p class="eyebrow">Student Attendance Profile</p><h2 id="profileStudentName">Student</h2><p id="profileStudentDetails" class="muted"></p></div>
+            <button id="closeStudentProfile" class="ghost-btn" type="button" aria-label="Close student profile">Close</button>
+        </div>
+        <div class="student-profile-content">
+            <aside class="profile-pass-panel">
+                <div id="profileQrCode" class="student-qr-code"></div>
+                <strong>Event QR Pass</strong>
+                <small>Valid only when an authorized staff member scans it for a selected school event.</small>
+                <button id="downloadProfileQr" class="ghost-btn" type="button">Download Event QR</button>
+            </aside>
+            <section class="profile-attendance-panel">
+                <div class="profile-stat-grid">
+                    <article><strong id="profilePresent">0</strong><span>Present</span></article>
+                    <article><strong id="profileLate">0</strong><span>Late</span></article>
+                    <article><strong id="profileAbsent">0</strong><span>Absent</span></article>
+                    <article><strong id="profileEvents">0</strong><span>Events</span></article>
+                </div>
+                <h3>Event Attendance History</h3>
+                <div id="profileEventHistory" class="profile-history"><div class="empty-state">Loading attendance history…</div></div>
+            </section>
+        </div>
+    </dialog>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script type="module" src="js/qr-attendance.js"></script>
+</body>
+</html>

@@ -1,6 +1,11 @@
 /login       /login.html       200
+/access      /access.html      200
+/staff-login /staff-login.html 200
+/student-register /student-register.html 200
+/student-profile /student-profile.html 200
 /dashboard   /dashboard.html   200
 /admin       /admin.html       200
 /teacher     /teacher.html     200
+/qr-attendance /qr-attendance.html 200
 /loading      /index.html     200
 /loading.html /index.html     200
